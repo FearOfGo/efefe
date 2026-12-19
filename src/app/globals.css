@@ -1,0 +1,23 @@
+@import "tailwindcss";
+
+:root {
+  --ff-bg: #ffffff;
+  --ff-box: #f4f4f4;
+  --ff-text: #111111;
+  --ff-link: #0066cc;
+  --ff-border: #d4d4d4;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  margin: 0;
+  padding: 0;
+  background-color: var(--ff-bg);
+  color: var(--ff-text);
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+  -webkit-font-smoothing: antialiased;
+}
