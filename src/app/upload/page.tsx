@@ -1,5 +1,6 @@
 import { redirect } from "next/navigation";
 import { SiteHeader } from "@/components/SiteHeader";
+import { PageHead } from "@/components/PageHead";
 import { UploadForm } from "@/components/UploadForm";
 import { createClient } from "@/lib/supabase/server";
 import { ensureUserProfile } from "@/lib/ensure-profile";
@@ -27,14 +28,12 @@ export default async function UploadPage() {
     return (
       <>
         <SiteHeader />
-        <main className="mx-auto max-w-[680px] px-4 py-6">
-          <h1 className="mb-4 border-b border-neutral-300 pb-2 text-base font-semibold uppercase tracking-widest">
-            Subir foto del dia
-          </h1>
-          <div className="border border-red-700 bg-red-50 p-4 text-xs text-red-800">
+        <main className="page-in mx-auto max-w-[1040px] px-4 py-8 sm:py-12">
+          <PageHead title="La foto de hoy" />
+          <div role="alert" className="notice notice-error">
             No se pudo consultar tu cuota diaria en Supabase (
             {quotaError?.message || "perfil no disponible"}). Verifica que las
-            migraciones de <code>supabase/migrations/</code> esten ejecutadas en
+            migraciones de <code>supabase/migrations/</code> estén ejecutadas en
             tu proyecto Supabase.
           </div>
         </main>
@@ -47,10 +46,8 @@ export default async function UploadPage() {
   return (
     <>
       <SiteHeader />
-      <main className="mx-auto max-w-[680px] px-4 py-6">
-        <h1 className="mb-4 border-b border-neutral-300 pb-2 text-base font-semibold uppercase tracking-widest">
-          Subir foto del dia
-        </h1>
+      <main className="page-in mx-auto max-w-[1040px] px-4 py-8 sm:py-12">
+        <PageHead title="La foto de hoy" />
         <UploadForm
           username={profile?.username ?? ""}
           initialQuota={quota}

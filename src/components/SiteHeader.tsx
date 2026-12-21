@@ -1,96 +1,104 @@
 import Link from "next/link";
 import { createClient } from "@/lib/supabase/server";
+import { HeaderNav, TabBar } from "./HeaderNav";
+import { Icon } from "./Icon";
+import { Logo } from "./Logo";
 
 export async function SiteHeader() {
-  const supabase = await createClient();
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
+  const hasSupabaseEnv =
+    Boolean(process.env.NEXT_PUBLIC_SUPABASE_URL) &&
+    Boolean(process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY);
 
+  let signedIn = false;
   let username: string | null = null;
-  if (user) {
-    const { data } = await supabase
-      .from("users")
-      .select("username")
-      .eq("id", user.id)
-      .maybeSingle();
-    username = data?.username ?? null;
+
+  if (hasSupabaseEnv) {
+    const supabase = await createClient();
+    const {
+      data: { user },
+    } = await supabase.auth.getUser();
+
+    if (user) {
+      signedIn = true;
+      const { data } = await supabase
+        .from("users")
+        .select("username")
+        .eq("id", user.id)
+        .maybeSingle();
+      username = data?.username ?? null;
+    }
   }
 
   return (
-    <header className="w-full border-b border-neutral-300 bg-white text-neutral-900">
-      <div className="mx-auto flex max-w-[1180px] flex-wrap items-center justify-between gap-3 px-4 py-2.5">
-        <div className="flex flex-wrap items-center gap-4">
-          <Link
-            href="/"
-            className="inline-flex h-7 w-7 items-center justify-center border border-neutral-900 bg-neutral-900 font-mono text-xs font-bold tracking-wider text-white"
-          >
-            FF
-          </Link>
-          <nav className="flex items-center gap-4 text-xs uppercase tracking-wider">
-            <Link href="/explorar" className="hover:underline">
-              Explorar
-            </Link>
-            <Link href="/recientes" className="hover:underline">
-              Recientes
-            </Link>
-            <Link href="/upload" className="hover:underline">
-              Subir
-            </Link>
-            {username && (
-              <Link href={`/${username}`} className="hover:underline">
-                Mi FF
-              </Link>
-            )}
-          </nav>
-        </div>
+    <>
+      <header className="dark-zone sticky top-0 z-30">
+        <div className="mx-auto flex h-16 max-w-[1200px] items-center gap-6 px-4 lg:gap-8">
+          <Logo />
+          <HeaderNav username={username} />
 
-        <div className="flex flex-wrap items-center gap-3 text-xs uppercase tracking-wider">
-          <form action="/buscar" method="get" className="flex items-center">
-            <input
-              type="text"
-              name="q"
-              placeholder="usuario"
-              aria-label="Buscar usuario"
-              className="w-28 border border-neutral-400 bg-white px-2 py-1 font-mono text-xs lowercase text-neutral-900 focus:border-neutral-900 focus:outline-none sm:w-36"
-            />
-            <button
-              type="submit"
-              className="cursor-pointer border border-l-0 border-neutral-900 bg-neutral-900 px-2.5 py-1 text-xs uppercase tracking-wider text-white hover:bg-neutral-800"
+          <div className="ml-auto flex items-center gap-2 sm:gap-4">
+            <form
+              action="/buscar"
+              method="get"
+              role="search"
+              className="relative hidden lg:block"
             >
-              Buscar
-            </button>
-          </form>
+              <Icon
+                name="search"
+                className="pointer-events-none absolute left-3 top-1/2 h-[1.125rem] w-[1.125rem] -translate-y-1/2 text-[#c4c4c4]"
+              />
+              <input
+                type="search"
+                name="q"
+                placeholder="Buscar usuario"
+                aria-label="Buscar usuario"
+                autoCapitalize="none"
+                className="h-10 w-44 rounded-lg border-2 border-transparent bg-ink-2 pl-10 pr-3 text-[0.9375rem] text-white transition-[width,border-color] duration-300 ease-snap placeholder:text-[#c4c4c4] focus:w-60 focus:border-white focus:outline-none"
+              />
+            </form>
+            <Link
+              href="/buscar"
+              aria-label="Buscar usuario"
+              className="hidden h-10 w-10 items-center justify-center text-[#c4c4c4] hover:text-white md:flex lg:hidden"
+            >
+              <Icon name="search" />
+            </Link>
 
-          {user ? (
-            <>
-              <Link href="/settings" className="hover:underline">
-                Ajustes
-              </Link>
-              <form action="/api/auth/logout" method="post">
-                <button
-                  type="submit"
-                  className="cursor-pointer border border-neutral-900 px-2.5 py-1 text-xs uppercase hover:bg-neutral-900 hover:text-white"
+            {signedIn ? (
+              <>
+                <Link href="/settings" className="nav-link text-[0.9375rem]">
+                  Ajustes
+                </Link>
+                <form action="/api/auth/logout" method="post">
+                  <button
+                    type="submit"
+                    className="nav-link cursor-pointer text-[0.9375rem]"
+                  >
+                    Salir
+                  </button>
+                </form>
+                <Link href="/upload" className="btn btn-ink hidden md:inline-flex">
+                  <Icon name="camera" />
+                  Subir foto
+                </Link>
+              </>
+            ) : (
+              <>
+                <Link
+                  href="/login"
+                  className="nav-link hidden text-[0.9375rem] sm:block"
                 >
-                  Salir
-                </button>
-              </form>
-            </>
-          ) : (
-            <>
-              <Link href="/login" className="hover:underline">
-                Entrar
-              </Link>
-              <Link
-                href="/register"
-                className="border border-neutral-900 bg-neutral-900 px-2.5 py-1 text-white hover:bg-neutral-800"
-              >
-                Registro
-              </Link>
-            </>
-          )}
+                  Entrar
+                </Link>
+                <Link href="/register" className="btn btn-ink">
+                  Crear cuenta
+                </Link>
+              </>
+            )}
+          </div>
         </div>
-      </div>
-    </header>
+      </header>
+      <TabBar username={username} />
+    </>
   );
 }

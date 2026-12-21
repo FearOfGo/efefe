@@ -1,15 +1,20 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { toggleFavoriteAction } from "@/app/actions/social";
-import { GuestbookSection } from "./GuestbookSection";
+import { joinLocation, longDate, stampDate } from "@/lib/format";
+import { hasCustomTheme } from "@/lib/types";
 import type {
   CommentWithAuthor,
   FavoriteTarget,
   Post,
   UserProfile,
 } from "@/lib/types";
+import { Avatar } from "./Avatar";
+import { GuestbookSection } from "./GuestbookSection";
+import { Icon } from "./Icon";
 
 interface ProfileViewProps {
   profile: UserProfile;
@@ -23,13 +28,44 @@ interface ProfileViewProps {
   currentUserId: string | null;
 }
 
-function formatShortDate(iso: string | null | undefined): string {
-  if (!iso) return "--/--/--";
-  const d = new Date(iso);
-  const dd = String(d.getDate()).padStart(2, "0");
-  const mm = String(d.getMonth() + 1).padStart(2, "0");
-  const yy = String(d.getFullYear()).slice(-2);
-  return `${dd}/${mm}/${yy}`;
+type Tab = "foto" | "archivo" | "ff";
+
+const TABS: { id: Tab; label: string }[] = [
+  { id: "foto", label: "Foto" },
+  { id: "archivo", label: "Archivo" },
+  { id: "ff", label: "F/F" },
+];
+
+function StepLink({
+  href,
+  direction,
+}: {
+  href: string | null;
+  direction: "prev" | "next";
+}) {
+  const content = (
+    <>
+      {direction === "prev" && <Icon name="left" />}
+      {direction === "prev" ? "Anterior" : "Siguiente"}
+      {direction === "next" && <Icon name="right" />}
+    </>
+  );
+  const base = "flex min-h-11 items-center gap-1 font-semibold";
+
+  return href ? (
+    <Link
+      href={href}
+      className={`${base} text-link transition-transform duration-200 ease-snap ${
+        direction === "prev" ? "hover:-translate-x-1" : "hover:translate-x-1"
+      }`}
+    >
+      {content}
+    </Link>
+  ) : (
+    <span className={`${base} text-muted opacity-60`} aria-disabled="true">
+      {content}
+    </span>
+  );
 }
 
 export function ProfileView({
@@ -43,431 +79,341 @@ export function ProfileView({
   isFollowing: initialFollowing,
   currentUserId,
 }: ProfileViewProps) {
-  const [mobileTab, setMobileTab] = useState<"foto" | "archivo" | "ff">("foto");
+  const router = useRouter();
+  const [tab, setTab] = useState<Tab>("foto");
   const [following, setFollowing] = useState(initialFollowing);
   const [ffLoading, setFfLoading] = useState(false);
+  const [ffError, setFfError] = useState<string | null>(null);
 
   const profilePath = `/${profile.username}`;
   const isOwnProfile = currentUserId === profile.id;
+  const prevHref = prevPostId ? `${profilePath}/post/${prevPostId}` : null;
+  const nextHref = nextPostId ? `${profilePath}/post/${nextPostId}` : null;
+  const location = joinLocation(profile.city, profile.region, profile.country);
 
-  const theme = profile.is_gold
-    ? profile.theme_config
-    : { bg: "#ffffff", box: "#f4f4f4", text: "#111111", link: "#0066cc" };
+  const theme =
+    profile.is_gold && hasCustomTheme(profile.theme_config)
+      ? profile.theme_config
+      : null;
+  const themeStyle = theme
+    ? ({
+        "--ff-bg": theme.bg,
+        "--ff-box": theme.box,
+        "--ff-text": theme.text,
+        "--ff-link": theme.link,
+      } as React.CSSProperties)
+    : undefined;
 
-  const locationLine = [profile.city, profile.region, profile.country]
-    .filter(Boolean)
-    .join(", ");
+  // Flechas del teclado para pasar de foto
+  useEffect(() => {
+    function onKey(e: KeyboardEvent) {
+      if (e.altKey || e.ctrlKey || e.metaKey || e.shiftKey) return;
+      const el = e.target as HTMLElement;
+      if (el.closest("input, textarea, select, [contenteditable]")) return;
+      if (e.key === "ArrowLeft" && prevHref) router.push(prevHref);
+      if (e.key === "ArrowRight" && nextHref) router.push(nextHref);
+    }
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [prevHref, nextHref, router]);
 
   async function handleToggleFf() {
     if (!currentUserId || isOwnProfile) return;
     setFfLoading(true);
+    setFfError(null);
     const res = await toggleFavoriteAction(profile.id, profilePath);
     if (res.ok && typeof res.following === "boolean") {
       setFollowing(res.following);
+    } else if (!res.ok) {
+      setFfError(res.error ?? "No se pudo actualizar tu F/F.");
     }
     setFfLoading(false);
   }
 
-  const formattedDate = currentPost
-    ? new Date(currentPost.created_at).toLocaleString("es-CL", {
-        year: "numeric",
-        month: "2-digit",
-        day: "2-digit",
-        hour: "2-digit",
-        minute: "2-digit",
-      })
-    : "";
+  const profileAction = isOwnProfile ? (
+    <Link href="/settings" className="btn btn-line">
+      Editar perfil
+    </Link>
+  ) : currentUserId ? (
+    <button
+      key={String(following)}
+      type="button"
+      onClick={handleToggleFf}
+      disabled={ffLoading}
+      aria-pressed={following}
+      className={`btn ${following ? "btn-line" : "btn-ink"} ${
+        following !== initialFollowing ? "pop" : ""
+      }`}
+    >
+      <Icon name={following ? "check" : "plus"} />
+      {following ? "En tus F/F" : "Agregar a F/F"}
+    </button>
+  ) : (
+    <Link href="/login" className="btn btn-ink">
+      <Icon name="plus" />
+      Agregar a F/F
+    </Link>
+  );
 
-  const sequentialNav = currentPost ? (
-    <div className="flex items-center justify-between border border-neutral-300 px-3 py-1.5 font-mono text-xs">
-      {prevPostId ? (
-        <Link
-          href={`/${profile.username}/post/${prevPostId}`}
-          className="hover:underline"
-          style={{ color: "var(--ff-link)" }}
-        >
-          &lt; Anterior
-        </Link>
-      ) : (
-        <span className="text-neutral-400">&lt; Anterior</span>
+  const paneClass = (id: Tab) => (tab === id ? "" : "hidden lg:block");
+
+  return (
+    <div className="ff-theme min-h-[calc(100vh-4rem)]" style={themeStyle}>
+      {profile.is_gold && profile.header_banner_url && (
+        <img
+          src={profile.header_banner_url}
+          alt=""
+          className="mx-auto block h-24 w-full max-w-[1200px] object-cover sm:h-[140px]"
+        />
       )}
 
-      <time className="text-[11px]">{formattedDate}</time>
-
-      {nextPostId ? (
-        <Link
-          href={`/${profile.username}/post/${nextPostId}`}
-          className="hover:underline"
-          style={{ color: "var(--ff-link)" }}
-        >
-          Siguiente &gt;
-        </Link>
-      ) : (
-        <span className="text-neutral-400">Siguiente &gt;</span>
-      )}
-    </div>
-  ) : null;
-
-  const centerContent = (
-    <div>
-      {!currentPost ? (
-        <div
-          className="border border-neutral-300 p-8 text-center text-xs"
-          style={{ backgroundColor: "var(--ff-box)" }}
-        >
-          Este usuario aun no ha publicado ninguna foto.
-        </div>
-      ) : (
-        <>
-          {sequentialNav}
-
-          <div className="my-3 border border-neutral-300 bg-black">
-            <img
-              src={currentPost.image_display_url}
-              alt={currentPost.title || profile.username}
-              className="mx-auto block max-h-[80vh] w-auto max-w-full object-contain"
+      <div className="page-in mx-auto max-w-[1200px] px-4 pb-16 pt-6 sm:pt-8">
+        <header className="mb-6 flex flex-wrap items-center gap-x-6 gap-y-4 lg:mb-8">
+          <div className="flex min-w-0 flex-1 basis-72 items-center gap-4">
+            <Avatar
+              src={profile.avatar_url}
+              username={profile.username}
+              className="h-16 w-16 text-xl sm:h-20 sm:w-20"
             />
+            <div className="min-w-0">
+              <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+                <p className="display min-w-0 break-all text-2xl sm:text-3xl">
+                  {profile.username}
+                </p>
+                {profile.is_gold && <span className="gold">Gold</span>}
+              </div>
+              {profile.display_title && (
+                <p className="mt-1.5 break-words">{profile.display_title}</p>
+              )}
+              {location && (
+                <p className="mt-1 flex items-center gap-1 text-[0.9375rem] text-muted">
+                  <Icon name="pin" className="h-4 w-4" />
+                  {location}
+                </p>
+              )}
+            </div>
           </div>
-
-          {sequentialNav}
-
-          <div
-            className="mt-4 border border-neutral-300 p-4"
-            style={{ backgroundColor: "var(--ff-box)" }}
-          >
-            {currentPost.title && (
-              <h1 className="mb-2 text-base font-semibold">
-                {currentPost.title}
-              </h1>
-            )}
-            {currentPost.caption && (
-              <p className="whitespace-pre-wrap break-words text-sm leading-relaxed">
-                {currentPost.caption}
+          <div>
+            {profileAction}
+            {ffError && (
+              <p role="alert" className="mt-2 text-sm">
+                {ffError}
               </p>
             )}
           </div>
+        </header>
 
-          <GuestbookSection
-            postId={currentPost.id}
-            postOwnerId={profile.id}
-            ownerIsGold={profile.is_gold}
-            allowComments={currentPost.allow_comments}
-            commentCount={currentPost.comment_count}
-            comments={comments}
-            currentUserId={currentUserId}
-            profilePath={profilePath}
+        <div
+          role="group"
+          aria-label="Secciones del perfil"
+          className="relative mb-5 grid grid-cols-3 rounded-lg border-2 border-body lg:hidden"
+        >
+          <span
+            aria-hidden="true"
+            className="absolute inset-y-0 left-0 w-1/3 bg-body transition-transform duration-300 ease-snap"
+            style={{
+              transform: `translateX(${TABS.findIndex((t) => t.id === tab) * 100}%)`,
+            }}
           />
-        </>
-      )}
-    </div>
-  );
+          {TABS.map((t) => (
+            <button
+              key={t.id}
+              type="button"
+              onClick={() => setTab(t.id)}
+              aria-pressed={tab === t.id}
+              className={`relative min-h-11 cursor-pointer font-semibold transition-colors duration-200 ${
+                tab === t.id ? "text-page" : "text-body"
+              }`}
+            >
+              {t.label}
+            </button>
+          ))}
+        </div>
 
-  const archiveList = (
-    <div
-      className="border border-neutral-300 p-3"
-      style={{ backgroundColor: "var(--ff-box)" }}
-    >
-      <div className="mb-2 flex items-center justify-between border-b border-neutral-300 pb-1.5">
-        <h2 className="text-xs font-semibold uppercase tracking-wider">
-          Fotos Recientes
-        </h2>
-        <Link
-          href={`/${profile.username}/archivo`}
-          className="text-[11px] underline"
-          style={{ color: "var(--ff-link)" }}
-        >
-          Ver todo
-        </Link>
-      </div>
-      {recentThumbs.length === 0 ? (
-        <p className="text-xs text-neutral-500">Sin fotos.</p>
-      ) : (
-        <div className="grid grid-cols-2 gap-2 lg:grid-cols-1">
-          {recentThumbs.map((thumb) => {
-            const isActive = currentPost?.id === thumb.id;
-            return (
-              <Link
-                key={thumb.id}
-                href={`/${profile.username}/post/${thumb.id}`}
-                className={`block bg-white p-0.5 ${
-                  isActive
-                    ? "border-2 border-neutral-900"
-                    : "border border-neutral-300 hover:border-neutral-900"
-                }`}
-              >
-                <img
-                  src={thumb.image_thumb_url}
-                  alt={thumb.title || "Miniatura"}
-                  className="aspect-square w-full object-cover"
-                  loading="lazy"
-                />
-                <div
-                  className={`py-1 text-center font-mono text-[10px] ${
-                    isActive
-                      ? "bg-neutral-900 font-semibold text-white"
-                      : "text-neutral-600"
-                  }`}
-                >
-                  {formatShortDate(thumb.created_at)}
-                </div>
+        <div className="lg:grid lg:grid-cols-[132px_minmax(0,1fr)_280px] lg:items-start lg:gap-8">
+          {/* Fotos recientes */}
+          <aside className={paneClass("archivo")}>
+            <div className="mb-3 flex items-baseline justify-between gap-2 lg:block">
+              <h2 className="font-bold">Fotos recientes</h2>
+              <Link href={`${profilePath}/archivo`} className="link text-sm">
+                Ver archivo
               </Link>
-            );
-          })}
-        </div>
-      )}
-    </div>
-  );
-
-  const profileSidebar = (
-    <div
-      id="acerca-de"
-      className="border border-neutral-300 p-3"
-      style={{ backgroundColor: "var(--ff-box)" }}
-    >
-      <div className="mb-3 flex items-center gap-3">
-        <div className="h-12 w-12 shrink-0 border border-neutral-400 bg-neutral-200">
-          {profile.avatar_url ? (
-            <img
-              src={profile.avatar_url}
-              alt={profile.username}
-              className="h-full w-full object-cover"
-            />
-          ) : (
-            <div className="flex h-full w-full items-center justify-center font-mono text-xs font-bold text-neutral-600">
-              FF
             </div>
-          )}
-        </div>
-        <div className="min-w-0">
-          <div className="flex items-center gap-1.5">
-            <span className="truncate font-mono text-sm font-bold">
-              {profile.username}
-            </span>
-            {profile.is_gold && (
-              <span className="border border-neutral-900 px-1 font-mono text-[10px] uppercase">
-                GOLD
-              </span>
-            )}
-          </div>
-          {profile.display_title && (
-            <p className="truncate text-xs text-neutral-600">
-              {profile.display_title}
-            </p>
-          )}
-        </div>
-      </div>
-
-      {profile.bio && (
-        <p className="mb-3 whitespace-pre-wrap break-words border-t border-neutral-300 pt-2 text-xs leading-relaxed">
-          {profile.bio}
-        </p>
-      )}
-
-      {currentUserId && !isOwnProfile && (
-        <button
-          type="button"
-          onClick={handleToggleFf}
-          disabled={ffLoading}
-          className="mb-4 w-full cursor-pointer border border-neutral-900 bg-white py-1.5 text-xs font-semibold uppercase tracking-wider text-neutral-900 hover:bg-neutral-900 hover:text-white disabled:opacity-50"
-        >
-          {following ? "Quitar de F/F" : "Agregar a F/F"}
-        </button>
-      )}
-
-      <div className="border-t border-neutral-300 pt-2">
-        <h3 className="mb-2 text-xs font-semibold uppercase tracking-wider">
-          Amigos / Favoritos ({favorites.length})
-        </h3>
-        {favorites.length === 0 ? (
-          <p className="text-xs text-neutral-500">Sin contactos F/F.</p>
-        ) : (
-          <div className="space-y-2">
-            {favorites.map((fav) => {
-              const favThumb =
-                fav.latest_post_thumb_url || fav.target.avatar_url || null;
-              const favLocation = [fav.target.city, fav.target.country]
-                .filter(Boolean)
-                .join(", ");
-
-              return (
-                <Link
-                  key={fav.target_id}
-                  href={`/${fav.target.username}`}
-                  className="flex items-start gap-2 border border-neutral-300 bg-white p-1.5 hover:border-neutral-900"
-                >
-                  <div className="h-12 w-12 shrink-0 border border-neutral-300 bg-neutral-200">
-                    {favThumb ? (
+            {recentThumbs.length === 0 ? (
+              <p className="text-muted">Sin fotos todavía.</p>
+            ) : (
+              <div className="grid grid-cols-3 gap-2 sm:grid-cols-4 lg:grid-cols-1 lg:gap-3">
+                {recentThumbs.map((thumb, i) => {
+                  const active = currentPost?.id === thumb.id;
+                  return (
+                    <Link
+                      key={thumb.id}
+                      href={`${profilePath}/post/${thumb.id}`}
+                      aria-current={active ? "true" : undefined}
+                      data-active={active}
+                      onClick={() => setTab("foto")}
+                      className="shot rise aspect-square"
+                      style={{ "--i": i } as React.CSSProperties}
+                    >
                       <img
-                        src={favThumb}
-                        alt={fav.target.username}
+                        src={thumb.image_thumb_url}
+                        alt={thumb.title || "Foto sin título"}
                         className="h-full w-full object-cover"
                         loading="lazy"
                       />
-                    ) : (
-                      <div className="flex h-full w-full items-center justify-center font-mono text-[10px] text-neutral-600">
-                        {fav.target.username.slice(0, 2).toUpperCase()}
-                      </div>
-                    )}
-                  </div>
-                  <div className="min-w-0 flex-1 text-[11px] leading-tight">
-                    <div className="flex items-center gap-1">
-                      <span
-                        className="truncate font-mono font-bold"
-                        style={{ color: "var(--ff-link)" }}
-                      >
-                        {fav.target.username}
+                      <span className="stamp absolute bottom-1.5 right-2 text-base">
+                        {stampDate(thumb.created_at, profile.timezone)}
                       </span>
-                      {fav.is_top_ff && (
-                        <span className="shrink-0 border border-neutral-900 px-1 font-mono text-[8px] uppercase">
-                          TOP
-                        </span>
-                      )}
-                    </div>
-                    <div className="mt-0.5 font-mono text-[10px] text-neutral-500">
-                      {fav.latest_post_created_at
-                        ? formatShortDate(fav.latest_post_created_at)
-                        : "Sin fotos"}
-                    </div>
-                    {favLocation && (
-                      <div className="mt-0.5 truncate text-[10px] text-neutral-600">
-                        {favLocation}
-                      </div>
-                    )}
-                  </div>
-                </Link>
-              );
-            })}
-          </div>
-        )}
-      </div>
-    </div>
-  );
-
-  return (
-    <div
-      style={
-        {
-          "--ff-bg": theme.bg,
-          "--ff-box": theme.box,
-          "--ff-text": theme.text,
-          "--ff-link": theme.link,
-          backgroundColor: theme.bg,
-          color: theme.text,
-        } as React.CSSProperties
-      }
-      className="min-h-screen"
-    >
-      <div className="mx-auto max-w-[1180px] px-4 py-4">
-        {/* Gold Header Banner */}
-        {profile.is_gold && profile.header_banner_url && (
-          <div className="mx-auto mb-3 max-w-[1140px] border border-neutral-300 bg-black">
-            <img
-              src={profile.header_banner_url}
-              alt={`Banner de ${profile.username}`}
-              className="block h-[120px] w-full object-cover"
-            />
-          </div>
-        )}
-
-        {/* Classic centered profile sub-bar */}
-        <div
-          className="mb-4 border border-neutral-300 px-3 py-2 text-center text-xs"
-          style={{ backgroundColor: "var(--ff-box)" }}
-        >
-          <div className="flex flex-wrap items-center justify-center gap-x-3 gap-y-1">
-            <a
-              href="#acerca-de"
-              className="hover:underline"
-              style={{ color: "var(--ff-link)" }}
-            >
-              Acerca de {profile.username}
-            </a>
-            <span className="text-neutral-400">|</span>
-            {currentUserId && !isOwnProfile ? (
-              <button
-                type="button"
-                onClick={handleToggleFf}
-                disabled={ffLoading}
-                className="cursor-pointer hover:underline disabled:opacity-50"
-                style={{ color: "var(--ff-link)" }}
-              >
-                {following ? "Quitar de F/F" : "Agregar a F/F"}
-              </button>
-            ) : (
-              <Link
-                href={`/${profile.username}`}
-                className="hover:underline"
-                style={{ color: "var(--ff-link)" }}
-              >
-                Agregar a F/F
-              </Link>
+                    </Link>
+                  );
+                })}
+              </div>
             )}
-            <span className="text-neutral-400">|</span>
-            <Link
-              href={`/${profile.username}/archivo`}
-              className="hover:underline"
-              style={{ color: "var(--ff-link)" }}
-            >
-              Archivo historico
-            </Link>
-          </div>
+          </aside>
 
-          {locationLine && (
-            <p className="mt-1 text-[11px] text-neutral-600">{locationLine}</p>
-          )}
-        </div>
+          {/* Foto del día */}
+          <main className={`min-w-0 ${paneClass("foto")}`}>
+            {!currentPost ? (
+              <div className="rounded-lg bg-panel px-6 py-16 text-center">
+                <p className="display text-xl">Rollo sin estrenar</p>
+                <p className="mt-3 text-muted">
+                  {isOwnProfile
+                    ? "Todavía no publicas ninguna foto."
+                    : `${profile.username} todavía no publica ninguna foto.`}
+                </p>
+                {isOwnProfile && (
+                  <Link href="/upload" className="btn btn-ink mt-6">
+                    Subir mi primera foto
+                  </Link>
+                )}
+              </div>
+            ) : (
+              <>
+                <figure
+                  key={currentPost.id}
+                  className="flash relative flex min-h-64 items-center justify-center overflow-hidden rounded-lg bg-ink"
+                >
+                  <img
+                    src={currentPost.image_display_url}
+                    alt={currentPost.title || `Foto de ${profile.username}`}
+                    className="develop block max-h-[80vh] max-w-full object-contain"
+                  />
+                  <span className="stamp absolute bottom-3 right-4 text-3xl sm:bottom-4 sm:right-5 sm:text-4xl">
+                    {stampDate(currentPost.created_at, profile.timezone)}
+                  </span>
+                </figure>
 
-        {/* Mobile compact tabs (< 1024px) */}
-        <div className="mb-4 lg:hidden">
-          <div className="grid grid-cols-3 border border-neutral-300 text-xs uppercase tracking-wider">
-            <button
-              type="button"
-              onClick={() => setMobileTab("foto")}
-              className={`cursor-pointer py-2 ${
-                mobileTab === "foto"
-                  ? "bg-neutral-900 text-white"
-                  : "bg-white text-neutral-900"
-              }`}
-            >
-              Foto del Dia
-            </button>
-            <button
-              type="button"
-              onClick={() => setMobileTab("archivo")}
-              className={`cursor-pointer border-x border-neutral-300 py-2 ${
-                mobileTab === "archivo"
-                  ? "bg-neutral-900 text-white"
-                  : "bg-white text-neutral-900"
-              }`}
-            >
-              Archivo
-            </button>
-            <button
-              type="button"
-              onClick={() => setMobileTab("ff")}
-              className={`cursor-pointer py-2 ${
-                mobileTab === "ff"
-                  ? "bg-neutral-900 text-white"
-                  : "bg-white text-neutral-900"
-              }`}
-            >
-              F/F
-            </button>
-          </div>
-        </div>
+                <nav
+                  aria-label="Pasar de foto"
+                  className="mt-2 flex items-center justify-between"
+                >
+                  <StepLink href={prevHref} direction="prev" />
+                  <StepLink href={nextHref} direction="next" />
+                </nav>
 
-        {/* Mobile tab content */}
-        <div className="lg:hidden">
-          {mobileTab === "foto" && centerContent}
-          {mobileTab === "archivo" && archiveList}
-          {mobileTab === "ff" && profileSidebar}
-        </div>
+                <div className="mt-4">
+                  {currentPost.title && (
+                    <h1 className="display break-words text-2xl leading-tight sm:text-3xl">
+                      {currentPost.title}
+                    </h1>
+                  )}
+                  <time
+                    dateTime={currentPost.created_at}
+                    className="mt-2 block text-[0.9375rem] text-muted"
+                  >
+                    {longDate(currentPost.created_at, profile.timezone)}
+                  </time>
+                  {currentPost.caption && (
+                    <p className="mt-4 max-w-[65ch] whitespace-pre-wrap break-words text-[1.0625rem] leading-relaxed">
+                      {currentPost.caption}
+                    </p>
+                  )}
+                </div>
 
-        {/* Desktop 3-column asymmetric layout (>= 1024px) */}
-        <div className="hidden lg:grid lg:grid-cols-[220px_minmax(0,680px)_240px] lg:justify-between lg:gap-5">
-          <aside>{archiveList}</aside>
-          <main>{centerContent}</main>
-          <aside>{profileSidebar}</aside>
+                <GuestbookSection
+                  key={`gb-${currentPost.id}`}
+                  postId={currentPost.id}
+                  postOwnerId={profile.id}
+                  ownerIsGold={profile.is_gold}
+                  allowComments={currentPost.allow_comments}
+                  commentCount={currentPost.comment_count}
+                  comments={comments}
+                  currentUserId={currentUserId}
+                  profilePath={profilePath}
+                  timeZone={profile.timezone}
+                />
+              </>
+            )}
+          </main>
+
+          {/* Acerca de y F/F */}
+          <aside className={paneClass("ff")}>
+            {profile.bio && (
+              <section className="mb-6 rounded-lg bg-panel p-4">
+                <h2 className="font-bold">Acerca de {profile.username}</h2>
+                <p className="mt-2 whitespace-pre-wrap break-words leading-relaxed">
+                  {profile.bio}
+                </p>
+              </section>
+            )}
+
+            <h2 className="mb-3 font-bold">
+              Amigos y favoritos{" "}
+              <span className="font-normal text-muted">{favorites.length}</span>
+            </h2>
+            {favorites.length === 0 ? (
+              <p className="text-muted">
+                {isOwnProfile
+                  ? "Aún no agregas a nadie. Busca perfiles en Explorar."
+                  : "Aún no agrega a nadie."}
+              </p>
+            ) : (
+              <ul className="space-y-1">
+                {favorites.map((fav, i) => {
+                  const favLocation = joinLocation(
+                    fav.target.city,
+                    fav.target.country
+                  );
+                  return (
+                    <li
+                      key={fav.target_id}
+                      className="rise"
+                      style={{ "--i": i } as React.CSSProperties}
+                    >
+                      <Link
+                        href={`/${fav.target.username}`}
+                        className="-mx-2 flex items-center gap-3 rounded-lg p-2 transition-colors duration-200 hover:bg-line"
+                      >
+                        <Avatar
+                          src={fav.latest_post_thumb_url || fav.target.avatar_url}
+                          username={fav.target.username}
+                          className="h-14 w-14"
+                        />
+                        <span className="min-w-0 flex-1">
+                          <span className="flex items-center gap-2">
+                            <span className="truncate font-semibold text-link">
+                              {fav.target.username}
+                            </span>
+                            {fav.is_top_ff && (
+                              <span className="shrink-0 rounded bg-body px-1.5 py-0.5 text-xs font-bold text-page">
+                                Top
+                              </span>
+                            )}
+                          </span>
+                          <span className="block truncate text-sm text-muted">
+                            {fav.latest_post_created_at
+                              ? stampDate(fav.latest_post_created_at)
+                              : "Sin fotos"}
+                            {favLocation && `, ${favLocation}`}
+                          </span>
+                        </span>
+                      </Link>
+                    </li>
+                  );
+                })}
+              </ul>
+            )}
+          </aside>
         </div>
       </div>
     </div>

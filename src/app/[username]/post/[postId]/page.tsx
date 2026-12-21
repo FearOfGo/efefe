@@ -17,7 +17,7 @@ export async function generateMetadata({
   const data = await loadProfilePageData(username, postId);
 
   if (!data || !data.currentPost) {
-    return { title: "Publicacion no encontrada - EfeEfe" };
+    return { title: "Foto no encontrada - EfeEfe" };
   }
 
   const title = data.currentPost.title
@@ -26,7 +26,7 @@ export async function generateMetadata({
 
   const description =
     data.currentPost.caption ||
-    `Publicacion de ${data.profile.username} en EfeEfe.`;
+    `Foto de ${data.profile.username} en EfeEfe.`;
 
   return {
     title,

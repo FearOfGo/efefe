@@ -1,20 +1,15 @@
 import Link from "next/link";
+import { Avatar } from "@/components/Avatar";
+import { Icon } from "@/components/Icon";
+import { EmptyState, PageHead } from "@/components/PageHead";
 import { SiteHeader } from "@/components/SiteHeader";
+import { joinLocation, stampDate } from "@/lib/format";
 import { createClient } from "@/lib/supabase/server";
 
 export const dynamic = "force-dynamic";
 
 interface BuscarPageProps {
   searchParams: Promise<{ q?: string }>;
-}
-
-function formatDate(iso: string | null): string {
-  if (!iso) return "Sin fotos";
-  const d = new Date(iso);
-  const dd = String(d.getDate()).padStart(2, "0");
-  const mm = String(d.getMonth() + 1).padStart(2, "0");
-  const yy = String(d.getFullYear()).slice(-2);
-  return `${dd}/${mm}/${yy}`;
 }
 
 export default async function BuscarPage({ searchParams }: BuscarPageProps) {
@@ -73,88 +68,91 @@ export default async function BuscarPage({ searchParams }: BuscarPageProps) {
   return (
     <>
       <SiteHeader />
-      <main className="mx-auto max-w-[960px] px-4 py-6">
-        <div className="mb-6 flex flex-wrap items-center justify-between gap-3 border-b border-neutral-300 pb-3">
-          <h1 className="text-base font-semibold uppercase tracking-widest">
-            Buscar usuarios
-          </h1>
-          <form action="/buscar" method="get" className="flex items-center">
-            <input
-              type="text"
-              name="q"
-              defaultValue={query}
-              placeholder="nombre de usuario"
-              className="w-48 border border-neutral-400 bg-white px-2.5 py-1.5 font-mono text-xs lowercase focus:border-neutral-900 focus:outline-none"
-            />
-            <button
-              type="submit"
-              className="cursor-pointer border border-l-0 border-neutral-900 bg-neutral-900 px-3 py-1.5 text-xs uppercase tracking-wider text-white hover:bg-neutral-800"
-            >
-              Buscar
-            </button>
-          </form>
-        </div>
+      <main className="page-in mx-auto max-w-[760px] px-4 py-8 sm:py-12">
+        <PageHead title="Buscar" />
+        <form action="/buscar" method="get" role="search" className="mb-8 flex gap-2">
+          <input
+            type="search"
+            name="q"
+            defaultValue={query}
+            placeholder="Nombre de usuario"
+            aria-label="Nombre de usuario"
+            autoCapitalize="none"
+            autoFocus={!query}
+            className="field min-h-12 text-lg"
+          />
+          <button type="submit" className="btn btn-ink">
+            <Icon name="search" />
+            Buscar
+          </button>
+        </form>
 
         {!query ? (
-          <p className="border border-neutral-300 bg-neutral-100 p-6 text-center text-xs text-neutral-600">
-            Ingresa un nombre de usuario para buscar coincidencias exactas o
-            parciales.
+          <p className="text-muted">
+            Escribe el nombre completo o solo una parte. También puedes{" "}
+            <Link href="/explorar" className="link">
+              explorar perfiles
+            </Link>
+            .
           </p>
         ) : results.length === 0 ? (
-          <p className="border border-neutral-300 bg-neutral-100 p-6 text-center text-xs text-neutral-600">
-            No se encontraron usuarios para &quot;{query}&quot;.
-          </p>
+          <EmptyState title="Sin resultados">
+            Nadie usa un nombre que contenga &quot;{query}&quot;. Prueba con menos
+            letras.
+          </EmptyState>
         ) : (
-          <div className="divide-y divide-neutral-300 border border-neutral-300">
-            {results.map((u) => {
-              const location = [u.city, u.country].filter(Boolean).join(", ");
-              return (
-                <Link
-                  key={u.id}
-                  href={`/${u.username}`}
-                  className="flex items-center justify-between gap-4 bg-white p-3 hover:bg-neutral-100"
-                >
-                  <div className="flex min-w-0 items-center gap-3">
-                    <div className="h-12 w-12 shrink-0 border border-neutral-400 bg-neutral-200">
-                      {u.avatar_url ? (
-                        <img
-                          src={u.avatar_url}
-                          alt={u.username}
-                          className="h-full w-full object-cover"
-                        />
-                      ) : (
-                        <div className="flex h-full w-full items-center justify-center font-mono text-xs font-bold text-neutral-600">
-                          FF
-                        </div>
-                      )}
-                    </div>
-                    <div className="min-w-0">
-                      <div className="flex items-center gap-2">
-                        <span className="truncate font-mono text-sm font-bold text-neutral-900">
-                          /{u.username}
-                        </span>
-                        {u.is_gold && (
-                          <span className="border border-neutral-900 px-1 font-mono text-[10px] uppercase">
-                            GOLD
+          <>
+            <p className="mb-3 text-muted">
+              {results.length}{" "}
+              {results.length === 1 ? "perfil encontrado" : "perfiles encontrados"}
+            </p>
+            <ul className="divide-y divide-line border-y border-line">
+              {results.map((u, i) => {
+                const location = joinLocation(u.city, u.country);
+                return (
+                  <li
+                    key={u.id}
+                    className="rise"
+                    style={{ "--i": i } as React.CSSProperties}
+                  >
+                    <Link
+                      href={`/${u.username}`}
+                      className="group flex items-center gap-4 py-4 transition-[padding,background-color] duration-300 ease-snap hover:bg-panel hover:pl-4"
+                    >
+                      <Avatar
+                        src={u.avatar_url}
+                        username={u.username}
+                        className="h-14 w-14"
+                      />
+                      <span className="min-w-0 flex-1">
+                        <span className="flex items-center gap-2">
+                          <span className="truncate text-lg font-semibold">
+                            {u.username}
                           </span>
+                          {u.is_gold && <span className="gold">Gold</span>}
+                        </span>
+                        <span className="block truncate text-[0.9375rem] text-muted">
+                          {[u.display_title, location].filter(Boolean).join(", ")}
+                        </span>
+                      </span>
+                      <span className="shrink-0 pr-2 text-right text-sm text-muted">
+                        {u.last_post_at ? (
+                          <>
+                            Última foto
+                            <span className="block font-stamp text-xl leading-none text-body">
+                              {stampDate(u.last_post_at)}
+                            </span>
+                          </>
+                        ) : (
+                          "Sin fotos"
                         )}
-                      </div>
-                      {location && (
-                        <p className="truncate text-xs text-neutral-600">
-                          {location}
-                        </p>
-                      )}
-                    </div>
-                  </div>
-
-                  <div className="shrink-0 text-right font-mono text-[11px] text-neutral-600">
-                    <div className="uppercase text-neutral-400">Ultima foto</div>
-                    <div>{formatDate(u.last_post_at)}</div>
-                  </div>
-                </Link>
-              );
-            })}
-          </div>
+                      </span>
+                    </Link>
+                  </li>
+                );
+              })}
+            </ul>
+          </>
         )}
       </main>
     </>

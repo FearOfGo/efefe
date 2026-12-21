@@ -77,3 +77,13 @@ export interface QuotaStatus {
   timezone: string;
   reset_at: string;
 }
+
+/** true si el usuario GOLD cambió los colores que trae la cuenta por defecto. */
+export function hasCustomTheme(theme: ThemeConfig | null | undefined): boolean {
+  if (!theme) return false;
+  return (Object.keys(DEFAULT_THEME_CONFIG) as (keyof ThemeConfig)[]).some(
+    (key) =>
+      (theme[key] ?? DEFAULT_THEME_CONFIG[key]).toLowerCase() !==
+      DEFAULT_THEME_CONFIG[key]
+  );
+}

@@ -2,7 +2,10 @@
 
 import { useState } from "react";
 import Link from "next/link";
+import { longDate, stampDate } from "@/lib/format";
 import type { PostWithAuthor } from "@/lib/types";
+import { Avatar } from "./Avatar";
+import { EmptyState } from "./PageHead";
 
 interface RecientesFeedProps {
   initialPosts: PostWithAuthor[];
@@ -33,74 +36,88 @@ export function RecientesFeed({
 
   if (posts.length === 0) {
     return (
-      <div className="border border-neutral-300 bg-neutral-100 p-8 text-center text-xs text-neutral-600">
-        No hay publicaciones recientes de tus contactos F/F.
-      </div>
+      <EmptyState
+        title="Aún no hay nada aquí"
+        action={
+          <Link href="/explorar" className="btn btn-ink">
+            Explorar perfiles
+          </Link>
+        }
+      >
+        Agrega perfiles a tus F/F y sus fotos nuevas aparecerán en esta página.
+      </EmptyState>
     );
   }
 
   return (
-    <div className="space-y-6">
-      {posts.map((post) => (
-        <article
-          key={post.id}
-          className="border border-neutral-300 bg-white p-4"
-        >
-          <div className="mb-3 flex items-center justify-between border-b border-neutral-200 pb-2 text-xs">
-            <div className="flex items-center gap-2">
-              <Link
-                href={`/${post.users.username}`}
-                className="font-mono font-bold hover:underline"
-              >
-                /{post.users.username}
-              </Link>
-              {post.users.is_gold && (
-                <span className="border border-neutral-900 px-1 font-mono text-[10px] uppercase">
-                  GOLD
-                </span>
-              )}
-            </div>
-            <time className="font-mono text-[11px] text-neutral-500">
-              {new Date(post.created_at).toLocaleString("es-CL", {
-                dateStyle: "short",
-                timeStyle: "short",
-              })}
-            </time>
-          </div>
-
-          <Link
-            href={`/${post.users.username}/post/${post.id}`}
-            className="block border border-neutral-200 bg-black"
+    <div className="space-y-14">
+      {posts.map((post, i) => {
+        const href = `/${post.users.username}/post/${post.id}`;
+        return (
+          <article
+            key={post.id}
+            className="rise"
+            style={{ "--i": i % 12 } as React.CSSProperties}
           >
-            <img
-              src={post.image_display_url}
-              alt={post.title || post.users.username}
-              className="mx-auto max-h-[70vh] w-auto max-w-full object-contain"
-              loading="lazy"
-            />
-          </Link>
+            <div className="mb-3 flex items-center gap-3">
+              <Avatar
+                src={post.users.avatar_url}
+                username={post.users.username}
+                className="h-11 w-11"
+              />
+              <div className="min-w-0">
+                <div className="flex items-center gap-2">
+                  <Link
+                    href={`/${post.users.username}`}
+                    className="truncate font-semibold hover:underline"
+                  >
+                    {post.users.username}
+                  </Link>
+                  {post.users.is_gold && <span className="gold">Gold</span>}
+                </div>
+                <time dateTime={post.created_at} className="block text-sm text-muted">
+                  {longDate(post.created_at)}
+                </time>
+              </div>
+            </div>
 
-          <div className="mt-3 flex items-center justify-between text-xs">
-            <span className="font-medium">{post.title || "Sin titulo"}</span>
-            <Link
-              href={`/${post.users.username}/post/${post.id}`}
-              className="font-mono underline"
-            >
-              Firmas ({post.comment_count})
+            <Link href={href} className="block">
+              <span className="shot flex min-h-56 items-center justify-center">
+                <img
+                  src={post.image_display_url}
+                  alt={post.title || `Foto de ${post.users.username}`}
+                  className="block max-h-[75vh] max-w-full object-contain"
+                  loading="lazy"
+                />
+                <span className="stamp absolute bottom-3 right-4 text-3xl">
+                  {stampDate(post.created_at)}
+                </span>
+              </span>
             </Link>
-          </div>
-        </article>
-      ))}
+
+            <div className="mt-3 flex items-baseline justify-between gap-4">
+              <h2 className="min-w-0 break-words text-lg font-bold">
+                {post.title || "Sin título"}
+              </h2>
+              <Link href={href} className="link shrink-0">
+                {post.comment_count === 1
+                  ? "1 firma"
+                  : `${post.comment_count} firmas`}
+              </Link>
+            </div>
+          </article>
+        );
+      })}
 
       {cursor && (
-        <div className="pt-2 text-center">
+        <div className="text-center">
           <button
             type="button"
             onClick={loadMore}
             disabled={loading}
-            className="cursor-pointer border border-neutral-900 bg-white px-5 py-2 text-xs font-semibold uppercase tracking-widest hover:bg-neutral-900 hover:text-white disabled:opacity-50"
+            className="btn btn-line"
           >
-            {loading ? "Cargando..." : "Cargar anteriores"}
+            {loading ? "Cargando..." : "Ver fotos anteriores"}
           </button>
         </div>
       )}

@@ -1,5 +1,8 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 512 512">
-  <rect width="512" height="512" fill="#0A0A0A"/>
-  <rect x="32" y="32" width="448" height="448" fill="none" stroke="#FFFFFF" stroke-width="10"/>
-  <text x="256" y="302" text-anchor="middle" fill="#FFFFFF" font-family="monospace, sans-serif" font-size="172" font-weight="700" letter-spacing="10">FF</text>
+<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 192 192">
+  <rect width="192" height="192" fill="#0A0A0A"/>
+  <g fill="#FFFFFF">
+    <path d="M28 54h48v18H48v18h24v18H48v30H28z"/>
+    <path d="M120 54h48v18h-28v18h24v18h-24v30h-20z"/>
+    <path d="M100 42h15L92 150H77z"/>
+  </g>
 </svg>

@@ -4,7 +4,9 @@ import { useState } from "react";
 import Link from "next/link";
 import { addCommentAction, deleteCommentAction } from "@/app/actions/guestbook";
 import { blockUserAction } from "@/app/actions/social";
+import { shortDate } from "@/lib/format";
 import type { CommentWithAuthor } from "@/lib/types";
+import { SignatureMeter } from "./SignatureMeter";
 
 interface GuestbookSectionProps {
   postId: string;
@@ -15,6 +17,7 @@ interface GuestbookSectionProps {
   comments: CommentWithAuthor[];
   currentUserId: string | null;
   profilePath: string;
+  timeZone?: string | null;
 }
 
 export function GuestbookSection({
@@ -26,6 +29,7 @@ export function GuestbookSection({
   comments,
   currentUserId,
   profilePath,
+  timeZone,
 }: GuestbookSectionProps) {
   const [content, setContent] = useState("");
   const [error, setError] = useState<string | null>(null);
@@ -60,120 +64,130 @@ export function GuestbookSection({
   }
 
   return (
-    <section className="mt-6 border-t border-neutral-300 pt-4">
-      <div className="mb-3 flex items-center justify-between">
-        <h2 className="text-xs font-semibold uppercase tracking-widest">
-          Libro de visitas
-        </h2>
-        <span className="font-mono text-xs text-neutral-600">
-          {ownerIsGold ? `${commentCount}` : `${commentCount}/20`}
-        </span>
+    <section className="mt-10 border-t-2 border-body pt-6">
+      <div className="mb-3 flex items-baseline justify-between gap-4">
+        <h2 className="display text-xl">Libro de visitas</h2>
+        <p className="text-muted">
+          {ownerIsGold
+            ? `${commentCount} ${commentCount === 1 ? "firma" : "firmas"}`
+            : `${commentCount} de 20 firmas`}
+        </p>
+      </div>
+      {!ownerIsGold && <SignatureMeter count={commentCount} />}
+
+      <div className="mt-5">
+        {!allowComments ? (
+          <p className="notice">Esta foto no recibe firmas.</p>
+        ) : isFull ? (
+          <p className="notice font-semibold">
+            Libro lleno. Alcanza a firmar en la próxima foto.
+          </p>
+        ) : currentUserId ? (
+          <form onSubmit={handleSubmit}>
+            <label htmlFor="firma" className="label">
+              Deja tu firma
+            </label>
+            <textarea
+              id="firma"
+              value={content}
+              onChange={(e) => setContent(e.target.value)}
+              maxLength={1000}
+              rows={3}
+              placeholder="Pasaba a firmar..."
+              className="field"
+            />
+            {error && (
+              <p role="alert" className="notice notice-error mt-3">
+                {error}
+              </p>
+            )}
+            <div className="mt-3 flex items-center justify-between">
+              <span className="text-sm text-muted">{content.length} de 1000</span>
+              <button
+                type="submit"
+                disabled={submitting || !content.trim()}
+                className="btn btn-ink"
+              >
+                {submitting ? "Firmando..." : "Firmar"}
+              </button>
+            </div>
+          </form>
+        ) : (
+          <p className="notice">
+            <Link href="/login" className="link">
+              Entra a tu cuenta
+            </Link>{" "}
+            para firmar.
+          </p>
+        )}
       </div>
 
-      {!allowComments ? (
-        <p className="border border-neutral-300 bg-neutral-100 p-3 text-xs text-neutral-700">
-          Los comentarios estan deshabilitados en esta publicacion.
-        </p>
-      ) : isFull ? (
-        <p className="border border-neutral-900 bg-neutral-100 p-3 text-xs font-medium text-neutral-900">
-          Libro de visitas lleno - F/F en la siguiente
-        </p>
-      ) : currentUserId ? (
-        <form onSubmit={handleSubmit} className="mb-4 space-y-2">
-          <textarea
-            value={content}
-            onChange={(e) => setContent(e.target.value)}
-            maxLength={1000}
-            rows={3}
-            placeholder="Escribe una firma en el libro de visitas..."
-            className="w-full border border-neutral-400 bg-white p-2 text-sm text-neutral-900 focus:border-neutral-900 focus:outline-none"
-          />
-          {error && <p className="text-xs text-red-700">{error}</p>}
-          <div className="flex items-center justify-between">
-            <span className="font-mono text-[11px] text-neutral-500">
-              {content.length}/1000
-            </span>
-            <button
-              type="submit"
-              disabled={submitting || !content.trim()}
-              className="cursor-pointer border border-neutral-900 bg-neutral-900 px-3 py-1.5 text-xs font-medium uppercase tracking-wider text-white hover:bg-neutral-800 disabled:opacity-50"
-            >
-              {submitting ? "Enviando..." : "Firmar"}
-            </button>
-          </div>
-        </form>
+      {comments.length === 0 ? (
+        allowComments && (
+          <p className="mt-6 text-muted">Nadie ha firmado todavía.</p>
+        )
       ) : (
-        <p className="mb-4 border border-neutral-300 p-3 text-xs text-neutral-700">
-          <Link href="/login" className="underline">
-            Inicia sesion
-          </Link>{" "}
-          para firmar el libro de visitas.
-        </p>
-      )}
-
-      <div className="divide-y divide-neutral-300 border-t border-neutral-300">
-        {comments.length === 0 ? (
-          <p className="py-4 text-xs text-neutral-500">
-            Sin firmas todavia.
-          </p>
-        ) : (
-          comments.map((c) => {
+        <ol className="mt-6 divide-y divide-line">
+          {comments.map((c, i) => {
             const canDelete = isOwner || currentUserId === c.author_id;
             const canBlock = isOwner && c.author_id !== postOwnerId;
 
             return (
-              <article key={c.id} className="py-3 text-sm">
-                <div className="mb-1 flex items-center justify-between gap-2 text-xs">
-                  <div className="flex items-center gap-2">
+              <li
+                key={c.id}
+                className="rise flex gap-4 py-4"
+                style={{ "--i": i } as React.CSSProperties}
+              >
+                <span
+                  aria-hidden="true"
+                  className="w-7 shrink-0 font-stamp text-2xl leading-6 text-muted"
+                >
+                  {String(i + 1).padStart(2, "0")}
+                </span>
+                <div className="min-w-0 flex-1">
+                  <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1">
                     <Link
                       href={`/${c.users.username}`}
-                      className="font-mono font-semibold hover:underline"
-                      style={{ color: "var(--ff-link)" }}
+                      className="break-all font-semibold text-link hover:underline"
                     >
                       {c.users.username}
                     </Link>
-                    {c.users.is_gold && (
-                      <span className="border border-neutral-900 px-1 font-mono text-[10px] uppercase">
-                        GOLD
-                      </span>
-                    )}
-                    <time className="font-mono text-[11px] text-neutral-500">
-                      {new Date(c.created_at).toLocaleString("es-CL", {
-                        dateStyle: "short",
-                        timeStyle: "short",
-                      })}
+                    {c.users.is_gold && <span className="gold">Gold</span>}
+                    <time dateTime={c.created_at} className="text-sm text-muted">
+                      {shortDate(c.created_at, timeZone)}
                     </time>
                   </div>
-
-                  <div className="flex items-center gap-2">
-                    {canBlock && (
-                      <button
-                        type="button"
-                        onClick={() => handleBlock(c.author_id)}
-                        className="cursor-pointer text-[11px] uppercase text-neutral-500 hover:text-neutral-900 hover:underline"
-                      >
-                        Bloquear
-                      </button>
-                    )}
-                    {canDelete && (
-                      <button
-                        type="button"
-                        onClick={() => handleDelete(c.id)}
-                        className="cursor-pointer text-[11px] uppercase text-red-700 hover:underline"
-                      >
-                        Eliminar
-                      </button>
-                    )}
-                  </div>
+                  <p className="mt-1 whitespace-pre-wrap break-words leading-relaxed">
+                    {c.content}
+                  </p>
+                  {(canBlock || canDelete) && (
+                    <div className="mt-1 flex gap-5 text-sm text-muted">
+                      {canDelete && (
+                        <button
+                          type="button"
+                          onClick={() => handleDelete(c.id)}
+                          className="min-h-8 cursor-pointer underline-offset-4 hover:text-body hover:underline"
+                        >
+                          Eliminar
+                        </button>
+                      )}
+                      {canBlock && (
+                        <button
+                          type="button"
+                          onClick={() => handleBlock(c.author_id)}
+                          className="min-h-8 cursor-pointer underline-offset-4 hover:text-body hover:underline"
+                        >
+                          Bloquear a {c.users.username}
+                        </button>
+                      )}
+                    </div>
+                  )}
                 </div>
-                <p className="whitespace-pre-wrap break-words text-sm leading-snug">
-                  {c.content}
-                </p>
-              </article>
+              </li>
             );
-          })
-        )}
-      </div>
+          })}
+        </ol>
+      )}
     </section>
   );
 }

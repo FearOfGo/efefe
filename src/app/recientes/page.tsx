@@ -1,5 +1,6 @@
 import { redirect } from "next/navigation";
 import { SiteHeader } from "@/components/SiteHeader";
+import { PageHead } from "@/components/PageHead";
 import { RecientesFeed } from "@/components/RecientesFeed";
 import { createClient } from "@/lib/supabase/server";
 import type { PostWithAuthor } from "@/lib/types";
@@ -52,10 +53,8 @@ export default async function RecientesPage() {
   return (
     <>
       <SiteHeader />
-      <main className="mx-auto max-w-[680px] px-4 py-6">
-        <h1 className="mb-4 border-b border-neutral-300 pb-2 text-base font-semibold uppercase tracking-widest">
-          Recientes (F/F)
-        </h1>
+      <main className="page-in mx-auto max-w-[720px] px-4 py-8 sm:py-12">
+        <PageHead title="Recientes">Lo último de tus amigos y favoritos.</PageHead>
         <RecientesFeed
           initialPosts={initialPosts}
           initialCursor={initialCursor}

@@ -1,19 +1,14 @@
 import Link from "next/link";
+import { EmptyState, PageHead } from "@/components/PageHead";
+import { PhotoCard } from "@/components/PhotoCard";
 import { SiteHeader } from "@/components/SiteHeader";
+import { joinLocation } from "@/lib/format";
 import { createClient } from "@/lib/supabase/server";
 
 export const dynamic = "force-dynamic";
 
 interface ExplorarPageProps {
   searchParams: Promise<{ country?: string; city?: string }>;
-}
-
-function formatDate(iso: string): string {
-  const d = new Date(iso);
-  const dd = String(d.getDate()).padStart(2, "0");
-  const mm = String(d.getMonth() + 1).padStart(2, "0");
-  const yy = String(d.getFullYear()).slice(-2);
-  return `${dd}/${mm}/${yy}`;
 }
 
 export default async function ExplorarPage({
@@ -28,7 +23,7 @@ export default async function ExplorarPage({
   const { data: recentPosts } = await supabase
     .from("posts")
     .select(
-      "id, user_id, image_thumb_url, created_at, users!inner(id, username, display_title, is_gold, city, country)"
+      "id, user_id, image_display_url, created_at, users!inner(id, username, display_title, is_gold, city, country, timezone)"
     )
     .order("created_at", { ascending: false })
     .limit(200);
@@ -41,7 +36,8 @@ export default async function ExplorarPage({
     city: string | null;
     country: string | null;
     latest_post_id: string;
-    latest_thumb_url: string;
+    latest_image_url: string;
+    timezone: string | null;
     latest_post_at: string;
   }[] = [];
 
@@ -70,106 +66,95 @@ export default async function ExplorarPage({
       city: u.city ?? null,
       country: u.country ?? null,
       latest_post_id: row.id,
-      latest_thumb_url: row.image_thumb_url,
+      latest_image_url: row.image_display_url,
+      timezone: u.timezone ?? null,
       latest_post_at: row.created_at,
     });
   }
 
+  const hasFilters = Boolean(countryFilter || cityFilter);
+
   return (
     <>
       <SiteHeader />
-      <main className="mx-auto max-w-[1040px] px-4 py-6">
-        <div className="mb-6 flex flex-wrap items-center justify-between gap-4 border-b border-neutral-300 pb-3">
-          <div>
-            <h1 className="text-base font-semibold uppercase tracking-widest">
-              Explorar perfiles activos
-            </h1>
-            <p className="text-xs text-neutral-500">
-              Ordenados cronologicamente por su ultima publicacion.
-            </p>
-          </div>
-
-          <form
-            action="/explorar"
-            method="get"
-            className="flex flex-wrap items-center gap-2 text-xs"
-          >
-            <input
-              type="text"
-              name="country"
-              defaultValue={countryFilter}
-              placeholder="Pais"
-              className="w-28 border border-neutral-400 bg-white px-2 py-1 focus:border-neutral-900 focus:outline-none"
-            />
-            <input
-              type="text"
-              name="city"
-              defaultValue={cityFilter}
-              placeholder="Ciudad"
-              className="w-28 border border-neutral-400 bg-white px-2 py-1 focus:border-neutral-900 focus:outline-none"
-            />
-            <button
-              type="submit"
-              className="cursor-pointer border border-neutral-900 bg-neutral-900 px-3 py-1 text-xs uppercase tracking-wider text-white hover:bg-neutral-800"
+      <main className="page-in mx-auto max-w-[1200px] px-4 py-8 sm:py-12">
+        <PageHead
+          title="Explorar"
+          action={
+            <form
+              action="/explorar"
+              method="get"
+              className="grid w-full grid-cols-2 gap-2 sm:flex sm:w-auto"
             >
-              Filtrar
-            </button>
-            {(countryFilter || cityFilter) && (
-              <Link
-                href="/explorar"
-                className="border border-neutral-400 px-2 py-1 uppercase hover:border-neutral-900"
+              <input
+                type="text"
+                name="country"
+                defaultValue={countryFilter}
+                placeholder="País"
+                aria-label="Filtrar por país"
+                className="field sm:w-36"
+              />
+              <input
+                type="text"
+                name="city"
+                defaultValue={cityFilter}
+                placeholder="Ciudad"
+                aria-label="Filtrar por ciudad"
+                className="field sm:w-36"
+              />
+              <button
+                type="submit"
+                className={`btn btn-ink ${hasFilters ? "" : "col-span-2"}`}
               >
-                Limpiar
-              </Link>
-            )}
-          </form>
-        </div>
+                Filtrar
+              </button>
+              {hasFilters && (
+                <Link href="/explorar" className="btn btn-line">
+                  Limpiar
+                </Link>
+              )}
+            </form>
+          }
+        >
+          La última foto de cada perfil, de la más nueva a la más antigua.
+        </PageHead>
 
         {activeProfiles.length === 0 ? (
-          <p className="border border-neutral-300 bg-neutral-100 p-8 text-center text-xs text-neutral-600">
-            No se encontraron perfiles activos con esos filtros.
-          </p>
-        ) : (
-          <div className="grid grid-cols-2 gap-3 sm:grid-cols-4 md:grid-cols-5">
-            {activeProfiles.map((p) => {
-              const location = [p.city, p.country].filter(Boolean).join(", ");
-              return (
-                <Link
-                  key={p.id}
-                  href={`/${p.username}/post/${p.latest_post_id}`}
-                  className="block border border-neutral-300 bg-white hover:border-neutral-900"
-                >
-                  <div className="aspect-square w-full overflow-hidden bg-neutral-100">
-                    <img
-                      src={p.latest_thumb_url}
-                      alt={p.username}
-                      className="h-full w-full object-cover"
-                      loading="lazy"
-                    />
-                  </div>
-                  <div className="border-t border-neutral-300 p-2 text-xs">
-                    <div className="flex items-center justify-between gap-1">
-                      <span className="truncate font-mono font-bold">
-                        /{p.username}
-                      </span>
-                      {p.is_gold && (
-                        <span className="shrink-0 border border-neutral-900 px-1 font-mono text-[9px] uppercase">
-                          GOLD
-                        </span>
-                      )}
-                    </div>
-                    <div className="mt-0.5 font-mono text-[10px] text-neutral-500">
-                      {formatDate(p.latest_post_at)}
-                    </div>
-                    {location && (
-                      <div className="mt-0.5 truncate text-[10px] text-neutral-600">
-                        {location}
-                      </div>
-                    )}
-                  </div>
+          <EmptyState
+            title={hasFilters ? "Nadie por ahí" : "Todavía no hay fotos"}
+            action={
+              hasFilters ? (
+                <Link href="/explorar" className="btn btn-line">
+                  Ver todos los perfiles
                 </Link>
-              );
-            })}
+              ) : (
+                <Link href="/upload" className="btn btn-ink">
+                  Subir la primera
+                </Link>
+              )
+            }
+          >
+            {hasFilters
+              ? "Ningún perfil con fotos coincide con ese país o ciudad."
+              : "Cuando alguien publique, su foto aparecerá aquí."}
+          </EmptyState>
+        ) : (
+          <div className="grid grid-cols-2 gap-x-3 gap-y-7 sm:grid-cols-3 sm:gap-x-5 lg:grid-cols-4">
+            {activeProfiles.map((p, i) => (
+              <PhotoCard
+                key={p.id}
+                href={`/${p.username}/post/${p.latest_post_id}`}
+                src={p.latest_image_url}
+                alt={`Última foto de ${p.username}`}
+                createdAt={p.latest_post_at}
+                timeZone={p.timezone}
+                username={p.username}
+                isGold={p.is_gold}
+                detail={joinLocation(p.city, p.country)}
+                index={i}
+                sizes="(min-width: 1024px) 285px, (min-width: 640px) 33vw, 50vw"
+              />
+            ))}
           </div>
         )}
       </main>

@@ -139,7 +139,7 @@ export function TimezoneSelector({ defaultValue }: TimezoneSelectorProps) {
     <div>
       <label
         htmlFor="timezone"
-        className="mb-1 block text-xs font-semibold uppercase tracking-wider"
+        className="label"
       >
         Zona horaria
       </label>
@@ -148,7 +148,7 @@ export function TimezoneSelector({ defaultValue }: TimezoneSelectorProps) {
         name="timezone"
         value={selectedTz}
         onChange={(e) => setSelectedTz(e.target.value)}
-        className="w-full border border-neutral-400 bg-white px-3 py-2 font-mono text-xs focus:border-neutral-900 focus:outline-none"
+        className="field cursor-pointer"
       >
         {options.map((opt) => (
           <option key={opt.value} value={opt.value}>
@@ -156,10 +156,20 @@ export function TimezoneSelector({ defaultValue }: TimezoneSelectorProps) {
           </option>
         ))}
       </select>
-      <div className="mt-1.5 flex flex-wrap items-center justify-between gap-2 font-mono text-[11px] text-neutral-600">
-        <span>Hora local: {clock.localTime}</span>
-        <span>Reinicio de cuota (00:00): {clock.untilReset}</span>
-      </div>
+      <p className="mt-2 flex flex-wrap gap-x-6 gap-y-1 text-sm text-muted">
+        <span>
+          Hora local:{" "}
+          <span className="font-stamp text-lg leading-none text-body">
+            {clock.localTime}
+          </span>
+        </span>
+        <span>
+          Próximo cupo en{" "}
+          <span className="font-stamp text-lg leading-none text-body">
+            {clock.untilReset}
+          </span>
+        </span>
+      </p>
     </div>
   );
 }

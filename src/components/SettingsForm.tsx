@@ -5,6 +5,7 @@ import Link from "next/link";
 import { createClient } from "@/lib/supabase/client";
 import { toggleTopFfAction, updateProfileAction } from "@/app/actions/settings";
 import { unblockUserAction } from "@/app/actions/social";
+import { Avatar } from "./Avatar";
 import { TimezoneSelector } from "./TimezoneSelector";
 import type { UserProfile } from "@/lib/types";
 
@@ -23,6 +24,101 @@ interface SettingsFormProps {
   profile: UserProfile;
   blockedUsers: BlockedUser[];
   followedUsers: FollowedUser[];
+}
+
+const SECTIONS = [
+  { id: "foto", label: "Foto de perfil" },
+  { id: "perfil", label: "Perfil" },
+  { id: "firmas", label: "Firmas" },
+  { id: "colores", label: "Colores y banner" },
+  { id: "contactos", label: "Top F/F" },
+  { id: "bloqueados", label: "Bloqueados" },
+  { id: "clave", label: "Contraseña" },
+];
+
+const PRIVACY_OPTIONS = [
+  { value: "ALL", label: "Cualquier persona con cuenta" },
+  { value: "FF_ONLY", label: "Solo mis F/F" },
+];
+
+function Section({
+  id,
+  title,
+  hint,
+  children,
+}: {
+  id: string;
+  title: React.ReactNode;
+  hint?: string;
+  children: React.ReactNode;
+}) {
+  return (
+    <section
+      id={id}
+      aria-labelledby={`${id}-titulo`}
+      className="scroll-mt-24 border-t-2 border-body pt-5"
+    >
+      <h2 id={`${id}-titulo`} className="display text-xl">
+        {title}
+      </h2>
+      {hint && <p className="mt-1.5 text-muted">{hint}</p>}
+      <div className="mt-5">{children}</div>
+    </section>
+  );
+}
+
+function Feedback({ error, ok }: { error: string | null; ok: string | null }) {
+  if (error) {
+    return (
+      <p role="alert" className="notice notice-error">
+        {error}
+      </p>
+    );
+  }
+  if (ok) {
+    return (
+      <p role="status" className="notice notice-ok">
+        {ok}
+      </p>
+    );
+  }
+  return null;
+}
+
+function FileButton({
+  id,
+  label,
+  busy,
+  disabled,
+  onChange,
+}: {
+  id: string;
+  label: string;
+  busy: boolean;
+  disabled?: boolean;
+  onChange: (e: React.ChangeEvent<HTMLInputElement>) => void;
+}) {
+  const off = busy || disabled;
+  return (
+    <span className="relative inline-block">
+      <input
+        id={id}
+        type="file"
+        accept="image/jpeg,image/png,image/webp"
+        disabled={off}
+        onChange={onChange}
+        className="peer sr-only"
+      />
+      <label
+        htmlFor={id}
+        className={`btn btn-line peer-focus-visible:outline-[3px] peer-focus-visible:outline-offset-2 peer-focus-visible:outline-ink ${
+          off ? "pointer-events-none opacity-50" : ""
+        }`}
+      >
+        {busy ? "Subiendo..." : label}
+      </label>
+    </span>
+  );
 }
 
 export function SettingsForm({
@@ -71,7 +167,7 @@ export function SettingsForm({
       return;
     }
     if (file.size > 5 * 1024 * 1024) {
-      setAvatarError("La imagen supera el limite de 5 MB.");
+      setAvatarError("La imagen supera el límite de 5 MB.");
       return;
     }
 
@@ -107,7 +203,7 @@ export function SettingsForm({
       return;
     }
     if (file.size > 5 * 1024 * 1024) {
-      setBannerError("La imagen supera el limite de 5 MB.");
+      setBannerError("La imagen supera el límite de 5 MB.");
       return;
     }
 
@@ -164,11 +260,11 @@ export function SettingsForm({
     setPwStatus(null);
 
     if (newPassword.length < 6) {
-      setPwError("La contrasena debe tener al menos 6 caracteres.");
+      setPwError("La contraseña debe tener al menos 6 caracteres.");
       return;
     }
     if (newPassword !== confirmPassword) {
-      setPwError("Las contrasenas no coinciden.");
+      setPwError("Las contraseñas no coinciden.");
       return;
     }
 
@@ -180,444 +276,366 @@ export function SettingsForm({
     setPwSaving(false);
 
     if (updateErr) {
-      setPwError(updateErr.message || "No se pudo actualizar la contrasena.");
+      setPwError(updateErr.message || "No se pudo actualizar la contraseña.");
       return;
     }
 
     setNewPassword("");
     setConfirmPassword("");
-    setPwStatus("Contrasena actualizada.");
+    setPwStatus("Contraseña actualizada.");
   }
 
+  const colors = [
+    { name: "theme_bg", label: "Fondo", value: themeBg, set: setThemeBg },
+    { name: "theme_box", label: "Cajas", value: themeBox, set: setThemeBox },
+    { name: "theme_text", label: "Texto", value: themeText, set: setThemeText },
+    { name: "theme_link", label: "Enlaces", value: themeLink, set: setThemeLink },
+  ];
+
   return (
-    <div className="space-y-8">
-      {/* 1. Foto de Perfil (Avatar) */}
-      <section className="border border-neutral-300 p-4">
-        <h2 className="mb-3 text-xs font-semibold uppercase tracking-widest">
-          Foto de Perfil (Avatar)
-        </h2>
-        <div className="flex flex-wrap items-start gap-4">
-          <div className="h-[100px] w-[100px] shrink-0 border border-neutral-900 bg-neutral-100">
-            {avatarUrl ? (
-              <img
-                src={avatarUrl}
-                alt={profile.username}
-                className="h-full w-full object-cover"
-              />
-            ) : (
-              <div className="flex h-full w-full items-center justify-center font-mono text-sm font-bold text-neutral-500">
-                FF
-              </div>
-            )}
-          </div>
-          <div className="flex-1 space-y-2">
-            <label
-              htmlFor="avatar-file"
-              className="block text-xs text-neutral-700"
-            >
-              JPG, PNG o WebP (max. 5 MB). Se recorta a 200x200px WebP sin
-              metadatos EXIF.
-            </label>
-            <input
-              id="avatar-file"
-              type="file"
-              accept="image/jpeg,image/png,image/webp"
-              disabled={avatarUploading}
-              onChange={handleAvatarUpload}
-              className="w-full border border-neutral-400 bg-white p-1.5 text-xs"
-            />
-            {avatarUploading && (
-              <p className="text-xs text-neutral-600">Procesando avatar...</p>
-            )}
-            {avatarError && (
-              <p className="text-xs text-red-700">{avatarError}</p>
-            )}
-            {avatarStatus && (
-              <p className="text-xs text-neutral-800">{avatarStatus}</p>
-            )}
-          </div>
-        </div>
-      </section>
-
-      {/* 2 & 3 & 5a. Perfil, Zona Horaria, Privacidad y Tema Gold */}
-      <form action={handleSubmit} className="space-y-6">
-        <div className="space-y-4">
-          <div>
-            <label
-              htmlFor="display_title"
-              className="mb-1 block text-xs font-semibold uppercase tracking-wider"
-            >
-              Titulo visible
-            </label>
-            <input
-              id="display_title"
-              name="display_title"
-              type="text"
-              maxLength={100}
-              defaultValue={profile.display_title}
-              className="w-full border border-neutral-400 bg-white px-3 py-2 text-sm focus:border-neutral-900 focus:outline-none"
-            />
-          </div>
-
-          <div>
-            <label
-              htmlFor="bio"
-              className="mb-1 block text-xs font-semibold uppercase tracking-wider"
-            >
-              Biografia
-            </label>
-            <textarea
-              id="bio"
-              name="bio"
-              rows={4}
-              maxLength={1000}
-              defaultValue={profile.bio}
-              className="w-full border border-neutral-400 bg-white p-2 text-sm focus:border-neutral-900 focus:outline-none"
-            />
-          </div>
-
-          <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
-            <div>
-              <label
-                htmlFor="city"
-                className="mb-1 block text-xs font-semibold uppercase tracking-wider"
+    <div className="gap-14 lg:grid lg:grid-cols-[180px_minmax(0,1fr)]">
+      <nav
+        aria-label="Secciones de ajustes"
+        className="hidden self-start lg:sticky lg:top-24 lg:block"
+      >
+        <ul>
+          {SECTIONS.map((sec) => (
+            <li key={sec.id}>
+              <a
+                href={`#${sec.id}`}
+                className="block py-2 text-muted transition-[color,transform] duration-200 ease-snap hover:translate-x-1 hover:text-body"
               >
-                Ciudad
-              </label>
-              <input
-                id="city"
-                name="city"
-                type="text"
-                maxLength={80}
-                defaultValue={profile.city ?? ""}
-                placeholder="Santiago"
-                className="w-full border border-neutral-400 bg-white px-3 py-2 text-sm focus:border-neutral-900 focus:outline-none"
-              />
-            </div>
-            <div>
-              <label
-                htmlFor="region"
-                className="mb-1 block text-xs font-semibold uppercase tracking-wider"
-              >
-                Region
-              </label>
-              <input
-                id="region"
-                name="region"
-                type="text"
-                maxLength={80}
-                defaultValue={profile.region ?? ""}
-                placeholder="RM"
-                className="w-full border border-neutral-400 bg-white px-3 py-2 text-sm focus:border-neutral-900 focus:outline-none"
-              />
-            </div>
-            <div>
-              <label
-                htmlFor="country"
-                className="mb-1 block text-xs font-semibold uppercase tracking-wider"
-              >
-                Pais
-              </label>
-              <input
-                id="country"
-                name="country"
-                type="text"
-                maxLength={80}
-                defaultValue={profile.country ?? ""}
-                placeholder="Chile"
-                className="w-full border border-neutral-400 bg-white px-3 py-2 text-sm focus:border-neutral-900 focus:outline-none"
-              />
-            </div>
-          </div>
+                {sec.label}
+              </a>
+            </li>
+          ))}
+        </ul>
+      </nav>
 
-          <TimezoneSelector defaultValue={profile.timezone} />
-        </div>
-
-        {/* Privacidad y Libro de Visitas */}
-        <fieldset className="space-y-3 border border-neutral-300 p-4">
-          <legend className="px-1 text-xs font-semibold uppercase tracking-wider">
-            Privacidad y Libro de Visitas
-          </legend>
-
-          <label className="flex items-center gap-2 text-xs">
-            <input
-              type="checkbox"
-              name="default_allow_comments"
-              defaultChecked={profile.default_allow_comments ?? true}
+      <div className="space-y-12">
+        <Section id="foto" title="Foto de perfil">
+          <div className="flex flex-wrap items-center gap-5">
+            <Avatar
+              key={avatarUrl}
+              src={avatarUrl}
+              username={profile.username}
+              className="pop h-28 w-28 text-3xl"
             />
-            Permitir comentarios por defecto en nuevas publicaciones
-          </label>
-
-          <div className="space-y-1.5 pt-1 text-xs">
-            <span className="block font-semibold uppercase tracking-wider">
-              Quien puede firmar el libro de visitas
-            </span>
-            <label className="flex items-center gap-2">
-              <input
-                type="radio"
-                name="guestbook_privacy"
-                value="ALL"
-                defaultChecked={(profile.guestbook_privacy ?? "ALL") === "ALL"}
+            <div className="min-w-0 flex-1 basis-56 space-y-3">
+              <FileButton
+                id="avatar-file"
+                label="Cambiar foto"
+                busy={avatarUploading}
+                onChange={handleAvatarUpload}
               />
-              Cualquier usuario registrado
-            </label>
-            <label className="flex items-center gap-2">
-              <input
-                type="radio"
-                name="guestbook_privacy"
-                value="FF_ONLY"
-                defaultChecked={profile.guestbook_privacy === "FF_ONLY"}
-              />
-              Solo mis F/F
-            </label>
-          </div>
-        </fieldset>
-
-        {/* Personalizacion Gold + Vista previa */}
-        <fieldset className="space-y-4 border border-neutral-300 p-4">
-          <legend className="px-1 text-xs font-semibold uppercase tracking-wider">
-            Tema del perfil {profile.is_gold ? "(GOLD)" : "(Solo cuentas GOLD)"}
-          </legend>
-          <div className="grid grid-cols-2 gap-4 sm:grid-cols-4">
-            <label className="text-xs">
-              Fondo
-              <input
-                type="color"
-                name="theme_bg"
-                disabled={!profile.is_gold}
-                value={themeBg}
-                onChange={(e) => setThemeBg(e.target.value)}
-                className="mt-1 block h-8 w-full cursor-pointer border border-neutral-400 disabled:opacity-40"
-              />
-            </label>
-            <label className="text-xs">
-              Cajas
-              <input
-                type="color"
-                name="theme_box"
-                disabled={!profile.is_gold}
-                value={themeBox}
-                onChange={(e) => setThemeBox(e.target.value)}
-                className="mt-1 block h-8 w-full cursor-pointer border border-neutral-400 disabled:opacity-40"
-              />
-            </label>
-            <label className="text-xs">
-              Texto
-              <input
-                type="color"
-                name="theme_text"
-                disabled={!profile.is_gold}
-                value={themeText}
-                onChange={(e) => setThemeText(e.target.value)}
-                className="mt-1 block h-8 w-full cursor-pointer border border-neutral-400 disabled:opacity-40"
-              />
-            </label>
-            <label className="text-xs">
-              Enlaces
-              <input
-                type="color"
-                name="theme_link"
-                disabled={!profile.is_gold}
-                value={themeLink}
-                onChange={(e) => setThemeLink(e.target.value)}
-                className="mt-1 block h-8 w-full cursor-pointer border border-neutral-400 disabled:opacity-40"
-              />
-            </label>
-          </div>
-
-          <div
-            className="border border-neutral-300 p-3"
-            style={{ backgroundColor: themeBg, color: themeText }}
-          >
-            <p className="mb-2 font-mono text-[11px] uppercase">
-              Vista previa de caja de perfil
-            </p>
-            <div
-              className="border border-neutral-400 p-3 text-xs"
-              style={{ backgroundColor: themeBox, color: themeText }}
-            >
-              <p className="font-semibold">/{profile.username}</p>
-              <p className="mt-1">
-                Texto de ejemplo en biografia y{" "}
-                <span className="underline" style={{ color: themeLink }}>
-                  enlace de contacto F/F
-                </span>
-                .
+              <p className="text-sm text-muted">
+                JPG, PNG o WebP, máximo 5 MB. Se recorta en cuadrado.
               </p>
+              <Feedback error={avatarError} ok={avatarStatus} />
             </div>
           </div>
+        </Section>
 
-          <div className="border-t border-neutral-300 pt-3">
-            <label
-              htmlFor="banner-file"
-              className="mb-1 block text-xs font-semibold uppercase tracking-wider"
-            >
-              Banner de cabecera {profile.is_gold ? "(1140x140px WebP)" : "(Solo cuentas GOLD)"}
-            </label>
-            {bannerUrl && (
-              <div className="mb-2 border border-neutral-400 bg-black">
-                <img
-                  src={bannerUrl}
-                  alt="Banner actual"
-                  className="block h-[80px] w-full object-cover"
+        <form action={handleSubmit} className="space-y-12">
+          <Section id="perfil" title="Perfil">
+            <div className="space-y-5">
+                <div>
+                  <label htmlFor="display_title" className="label">
+                    Título visible
+                  </label>
+                  <input
+                    id="display_title"
+                    name="display_title"
+                    type="text"
+                    maxLength={100}
+                    defaultValue={profile.display_title}
+                    className="field"
+                  />
+                </div>
+              <div>
+                <label htmlFor="bio" className="label">
+                  Acerca de ti
+                </label>
+                <textarea
+                  id="bio"
+                  name="bio"
+                  rows={5}
+                  maxLength={1000}
+                  defaultValue={profile.bio}
+                  className="field"
                 />
               </div>
-            )}
-            <input
-              id="banner-file"
-              type="file"
-              accept="image/jpeg,image/png,image/webp"
-              disabled={!profile.is_gold || bannerUploading}
-              onChange={handleBannerUpload}
-              className="w-full border border-neutral-400 bg-white p-1.5 text-xs disabled:opacity-40"
-            />
-            {bannerUploading && (
-              <p className="mt-1 text-xs text-neutral-600">
-                Procesando banner...
-              </p>
-            )}
-            {bannerError && (
-              <p className="mt-1 text-xs text-red-700">{bannerError}</p>
-            )}
-            {bannerStatus && (
-              <p className="mt-1 text-xs text-neutral-800">{bannerStatus}</p>
-            )}
-          </div>
-        </fieldset>
-
-        {error && <p className="text-xs text-red-700">{error}</p>}
-        {status && <p className="text-xs text-neutral-800">{status}</p>}
-
-        <button
-          type="submit"
-          disabled={saving}
-          className="cursor-pointer border border-neutral-900 bg-neutral-900 px-5 py-2 text-xs font-semibold uppercase tracking-widest text-white hover:bg-neutral-800 disabled:opacity-50"
-        >
-          {saving ? "Guardando..." : "Guardar cambios"}
-        </button>
-      </form>
-
-      {/* 4. Gestion de Top F/F */}
-      <section className="border-t border-neutral-300 pt-6">
-        <h2 className="mb-3 text-xs font-semibold uppercase tracking-widest">
-          Contactos F/F Destacados ({ffList.length})
-        </h2>
-        {ffList.length === 0 ? (
-          <p className="text-xs text-neutral-500">
-            Aun no sigues a ningun usuario en F/F.
-          </p>
-        ) : (
-          <ul className="divide-y divide-neutral-300 border border-neutral-300">
-            {ffList.map((ff) => (
-              <li
-                key={ff.target_id}
-                className="flex items-center justify-between px-3 py-2 text-xs"
-              >
-                <Link
-                  href={`/${ff.username}`}
-                  className="font-mono hover:underline"
-                >
-                  /{ff.username}
-                </Link>
-                <label className="flex cursor-pointer items-center gap-2">
+              <div className="grid grid-cols-1 gap-5 sm:grid-cols-3 sm:gap-3">
+                <div>
+                  <label htmlFor="city" className="label">
+                    Ciudad
+                  </label>
                   <input
-                    type="checkbox"
-                    checked={ff.is_top_ff}
-                    onChange={(e) =>
-                      handleToggleTopFf(ff.target_id, e.target.checked)
-                    }
+                    id="city"
+                    name="city"
+                    type="text"
+                    maxLength={80}
+                    defaultValue={profile.city ?? ""}
+                    placeholder="Santiago"
+                    className="field"
                   />
-                  Top F/F
-                </label>
-              </li>
-            ))}
-          </ul>
-        )}
-      </section>
+                </div>
+                <div>
+                  <label htmlFor="region" className="label">
+                    Región
+                  </label>
+                  <input
+                    id="region"
+                    name="region"
+                    type="text"
+                    maxLength={80}
+                    defaultValue={profile.region ?? ""}
+                    placeholder="Metropolitana"
+                    className="field"
+                  />
+                </div>
+                <div>
+                  <label htmlFor="country" className="label">
+                    País
+                  </label>
+                  <input
+                    id="country"
+                    name="country"
+                    type="text"
+                    maxLength={80}
+                    defaultValue={profile.country ?? ""}
+                    placeholder="Chile"
+                    className="field"
+                  />
+                </div>
+              </div>
+              <TimezoneSelector defaultValue={profile.timezone} />
+            </div>
+          </Section>
 
-      {/* Usuarios bloqueados */}
-      <section className="border-t border-neutral-300 pt-6">
-        <h2 className="mb-3 text-xs font-semibold uppercase tracking-widest">
-          Usuarios bloqueados ({blockedUsers.length})
-        </h2>
-        {blockedUsers.length === 0 ? (
-          <p className="text-xs text-neutral-500">
-            No tienes usuarios bloqueados.
-          </p>
-        ) : (
-          <ul className="divide-y divide-neutral-300 border border-neutral-300">
-            {blockedUsers.map((b) => (
-              <li
-                key={b.blocked_id}
-                className="flex items-center justify-between px-3 py-2 text-xs"
-              >
-                <span className="font-mono">/{b.username}</span>
-                <button
-                  type="button"
-                  onClick={() => handleUnblock(b.blocked_id)}
-                  className="cursor-pointer border border-neutral-900 px-2 py-1 text-[11px] uppercase hover:bg-neutral-900 hover:text-white"
-                >
-                  Desbloquear
-                </button>
-              </li>
-            ))}
-          </ul>
-        )}
-      </section>
-
-      {/* 5b. Seguridad: Cambio de Contrasena */}
-      <section className="border-t border-neutral-300 pt-6">
-        <h2 className="mb-3 text-xs font-semibold uppercase tracking-widest">
-          Seguridad - Cambiar contrasena
-        </h2>
-        <form onSubmit={handlePasswordChange} className="space-y-3">
-          <div>
-            <label
-              htmlFor="new_password"
-              className="mb-1 block text-xs uppercase tracking-wider"
-            >
-              Nueva contrasena
+          <Section id="firmas" title="Firmas">
+            <fieldset>
+              <legend className="label">Quién puede firmar tu libro</legend>
+              <div className="grid gap-3 sm:grid-cols-2">
+                {PRIVACY_OPTIONS.map((opt) => (
+                  <label
+                    key={opt.value}
+                    className="flex cursor-pointer items-center gap-3 rounded-lg border-2 border-line-strong p-4 font-medium transition-colors duration-200 hover:border-body has-[:checked]:border-body has-[:checked]:bg-panel"
+                  >
+                    <input
+                      type="radio"
+                      name="guestbook_privacy"
+                      value={opt.value}
+                      defaultChecked={
+                        (profile.guestbook_privacy ?? "ALL") === opt.value
+                      }
+                      className="check"
+                    />
+                    {opt.label}
+                  </label>
+                ))}
+              </div>
+            </fieldset>
+            <label className="mt-4 flex min-h-11 cursor-pointer items-center gap-3">
+              <input
+                type="checkbox"
+                name="default_allow_comments"
+                defaultChecked={profile.default_allow_comments ?? true}
+                className="check"
+              />
+              Recibir firmas en mis fotos nuevas
             </label>
-            <input
-              id="new_password"
-              type="password"
-              minLength={6}
-              required
-              value={newPassword}
-              onChange={(e) => setNewPassword(e.target.value)}
-              className="w-full border border-neutral-400 bg-white px-3 py-2 text-sm focus:border-neutral-900 focus:outline-none"
-            />
-          </div>
-          <div>
-            <label
-              htmlFor="confirm_password"
-              className="mb-1 block text-xs uppercase tracking-wider"
-            >
-              Confirmar contrasena
-            </label>
-            <input
-              id="confirm_password"
-              type="password"
-              minLength={6}
-              required
-              value={confirmPassword}
-              onChange={(e) => setConfirmPassword(e.target.value)}
-              className="w-full border border-neutral-400 bg-white px-3 py-2 text-sm focus:border-neutral-900 focus:outline-none"
-            />
-          </div>
+          </Section>
 
-          {pwError && <p className="text-xs text-red-700">{pwError}</p>}
-          {pwStatus && <p className="text-xs text-neutral-800">{pwStatus}</p>}
-
-          <button
-            type="submit"
-            disabled={pwSaving}
-            className="cursor-pointer border border-neutral-900 bg-white px-4 py-2 text-xs font-semibold uppercase tracking-widest text-neutral-900 hover:bg-neutral-900 hover:text-white disabled:opacity-50"
+          <Section
+            id="colores"
+            title={
+              <span className="flex items-center gap-3">
+                Colores y banner <span className="gold font-sans">Gold</span>
+              </span>
+            }
+            hint={
+              profile.is_gold
+                ? "Así verán tu perfil quienes te visiten."
+                : "Solo las cuentas Gold pueden personalizar su perfil."
+            }
           >
-            {pwSaving ? "Actualizando..." : "Actualizar contrasena"}
-          </button>
+            <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+              {colors.map((c) => (
+                <label key={c.name} className="font-medium">
+                  {c.label}
+                  <input
+                    type="color"
+                    name={c.name}
+                    disabled={!profile.is_gold}
+                    value={c.value}
+                    onChange={(e) => c.set(e.target.value)}
+                    className="mt-1.5 block h-12 w-full cursor-pointer rounded-lg border-2 border-line-strong bg-page p-1 disabled:cursor-not-allowed disabled:opacity-40"
+                  />
+                </label>
+              ))}
+            </div>
+
+            <div
+              className="ff-theme mt-5 rounded-lg border-2 border-line-strong p-5"
+              style={
+                {
+                  "--ff-bg": themeBg,
+                  "--ff-box": themeBox,
+                  "--ff-text": themeText,
+                  "--ff-link": themeLink,
+                } as React.CSSProperties
+              }
+            >
+              <p className="display break-all text-xl">{profile.username}</p>
+              <p className="mt-3 rounded-lg bg-panel p-4">
+                Así se lee tu perfil, con un{" "}
+                <span className="link">enlace de ejemplo</span>.
+              </p>
+            </div>
+
+            <div className="mt-6 space-y-3">
+              <p className="text-[0.9375rem] font-semibold">Banner</p>
+              {bannerUrl && (
+                <img
+                  key={bannerUrl}
+                  src={bannerUrl}
+                  alt="Tu banner actual"
+                  className="develop block h-24 w-full rounded-lg object-cover"
+                />
+              )}
+              <FileButton
+                id="banner-file"
+                label={bannerUrl ? "Cambiar banner" : "Subir banner"}
+                busy={bannerUploading}
+                disabled={!profile.is_gold}
+                onChange={handleBannerUpload}
+              />
+              <p className="text-sm text-muted">
+                Se recorta a 1140 x 140 px. Máximo 5 MB.
+              </p>
+              <Feedback error={bannerError} ok={bannerStatus} />
+            </div>
+          </Section>
+
+          <div className="space-y-4">
+            <Feedback error={error} ok={status} />
+            <button
+              type="submit"
+              disabled={saving}
+              className="btn btn-ink min-h-12 w-full sm:w-auto"
+            >
+              {saving ? "Guardando..." : "Guardar cambios"}
+            </button>
+          </div>
         </form>
-      </section>
+
+        <Section
+          id="contactos"
+          title="Top F/F"
+          hint="Los contactos que destaques aparecen primero en tu perfil."
+        >
+          {ffList.length === 0 ? (
+            <p>
+              Aún no agregas a nadie.{" "}
+              <Link href="/explorar" className="link">
+                Explorar perfiles
+              </Link>
+            </p>
+          ) : (
+            <ul className="divide-y divide-line">
+              {ffList.map((ff) => (
+                <li
+                  key={ff.target_id}
+                  className="flex min-h-12 items-center justify-between gap-4"
+                >
+                  <Link
+                    href={`/${ff.username}`}
+                    className="truncate font-semibold hover:underline"
+                  >
+                    {ff.username}
+                  </Link>
+                  <label className="flex min-h-11 shrink-0 cursor-pointer items-center gap-3">
+                    Destacar
+                    <input
+                      type="checkbox"
+                      checked={ff.is_top_ff}
+                      onChange={(e) =>
+                        handleToggleTopFf(ff.target_id, e.target.checked)
+                      }
+                      aria-label={`Destacar a ${ff.username}`}
+                      className="check"
+                    />
+                  </label>
+                </li>
+              ))}
+            </ul>
+          )}
+        </Section>
+
+        <Section id="bloqueados" title="Bloqueados">
+          {blockedUsers.length === 0 ? (
+            <p className="text-muted">No tienes a nadie bloqueado.</p>
+          ) : (
+            <ul className="divide-y divide-line">
+              {blockedUsers.map((b) => (
+                <li
+                  key={b.blocked_id}
+                  className="flex items-center justify-between gap-4 py-2"
+                >
+                  <span className="truncate font-semibold">{b.username}</span>
+                  <button
+                    type="button"
+                    onClick={() => handleUnblock(b.blocked_id)}
+                    className="btn btn-line"
+                  >
+                    Desbloquear
+                  </button>
+                </li>
+              ))}
+            </ul>
+          )}
+        </Section>
+
+        <Section id="clave" title="Contraseña">
+          <form onSubmit={handlePasswordChange} className="max-w-md space-y-5">
+            <div>
+              <label htmlFor="new_password" className="label">
+                Nueva contraseña
+              </label>
+              <input
+                id="new_password"
+                type="password"
+                minLength={6}
+                required
+                autoComplete="new-password"
+                value={newPassword}
+                onChange={(e) => setNewPassword(e.target.value)}
+                className="field"
+              />
+            </div>
+            <div>
+              <label htmlFor="confirm_password" className="label">
+                Repite la contraseña
+              </label>
+              <input
+                id="confirm_password"
+                type="password"
+                minLength={6}
+                required
+                autoComplete="new-password"
+                value={confirmPassword}
+                onChange={(e) => setConfirmPassword(e.target.value)}
+                className="field"
+              />
+            </div>
+            <Feedback error={pwError} ok={pwStatus} />
+            <button type="submit" disabled={pwSaving} className="btn btn-line">
+              {pwSaving ? "Cambiando..." : "Cambiar contraseña"}
+            </button>
+          </form>
+        </Section>
+      </div>
     </div>
   );
 }

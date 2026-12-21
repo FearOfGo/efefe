@@ -1,5 +1,6 @@
 import { redirect } from "next/navigation";
 import { SiteHeader } from "@/components/SiteHeader";
+import { PageHead } from "@/components/PageHead";
 import { SettingsForm } from "@/components/SettingsForm";
 import { createClient } from "@/lib/supabase/server";
 import { ensureUserProfile } from "@/lib/ensure-profile";
@@ -39,13 +40,11 @@ export default async function SettingsPage() {
     return (
       <>
         <SiteHeader />
-        <main className="mx-auto max-w-[680px] px-4 py-6">
-          <h1 className="mb-4 border-b border-neutral-300 pb-2 text-base font-semibold uppercase tracking-widest">
-            Ajustes de cuenta
-          </h1>
-          <div className="border border-red-700 bg-red-50 p-4 text-xs text-red-800">
+        <main className="page-in mx-auto max-w-[1000px] px-4 py-8 sm:py-12">
+          <PageHead title="Ajustes" />
+          <div role="alert" className="notice notice-error">
             No se pudo cargar ni crear tu perfil en Supabase. Verifica que las
-            migraciones SQL de <code>supabase/migrations/</code> esten ejecutadas
+            migraciones SQL de <code>supabase/migrations/</code> estén ejecutadas
             y que <code>SUPABASE_SERVICE_ROLE_KEY</code> en{" "}
             <code>.env.local</code> sea correcta.
           </div>
@@ -74,10 +73,8 @@ export default async function SettingsPage() {
   return (
     <>
       <SiteHeader />
-      <main className="mx-auto max-w-[680px] px-4 py-6">
-        <h1 className="mb-4 border-b border-neutral-300 pb-2 text-base font-semibold uppercase tracking-widest">
-          Ajustes de cuenta
-        </h1>
+      <main className="page-in mx-auto max-w-[1000px] px-4 py-8 sm:py-12">
+        <PageHead title="Ajustes" />
         <SettingsForm
           profile={profile as UserProfile}
           blockedUsers={blockedUsers}

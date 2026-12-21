@@ -27,7 +27,7 @@ export async function generateMetadata({
   const description =
     data.currentPost?.caption ||
     data.profile.bio ||
-    `Fotolog de ${data.profile.username} en EfeEfe.`;
+    `Una foto al día de ${data.profile.username} en EfeEfe.`;
 
   const images = data.currentPost?.image_display_url
     ? [{ url: data.currentPost.image_display_url }]
